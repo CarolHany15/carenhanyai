@@ -1,8 +1,10 @@
-import { createApp } from "./create-app.js";
+import express from "express";
+import { configureApp } from "./create-app.js";
 import { pool, databaseErrorHint } from "./config/database.js";
 import { env, getConfigProblems } from "./config/env.js";
 
-const app = createApp();
+// The entrypoint must import express and export the app itself for Vercel to detect it.
+const app = configureApp(express());
 
 async function startServer() {
   const problems = getConfigProblems();

@@ -1,4 +1,4 @@
-import express, { type Request, type Response, type NextFunction } from "express";
+import express, { type Express, type Request, type Response, type NextFunction } from "express";
 import cookieParser from "cookie-parser";
 import helmet from "helmet";
 import authRoutes from "./routes/auth.routes.js";
@@ -48,8 +48,16 @@ function originGuard(req: Request, res: Response, next: NextFunction) {
   return res.status(403).json({ message: "Request origin is not allowed." });
 }
 
-export function createApp() {
-  const app = express();
+/** Builds a fully configured app (used by tests). */
+export function createApp(): Express {
+  return configureApp(express());
+}
+
+/**
+ * Registers middleware and routes on an Express app. server.ts creates the app
+ * itself so Vercel's entrypoint detection finds `express` imported there.
+ */
+export function configureApp(app: Express): Express {
   const configProblems = getConfigProblems();
 
   if (configProblems.length > 0) {
