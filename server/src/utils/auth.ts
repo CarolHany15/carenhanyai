@@ -1,21 +1,31 @@
 import jwt from "jsonwebtoken";
+import type { CookieOptions } from "express";
+import { env } from "../config/env.js";
 
 export const SESSION_COOKIE = "dahab_session";
 
-export const cookieOptions = {
+// The frontend and API are served from the same origin (see vercel.json and the
+// Vite dev proxy), so "lax" is sufficient and safer than "none".
+export const clearCookieOptions: CookieOptions = {
   httpOnly: true,
-  secure: process.env.NODE_ENV === "production",
-  sameSite: (process.env.NODE_ENV === "production" ? "none" : "lax") as "none" | "lax",
-  path: "/",
-  maxAge: 15 * 60 * 1000
+  secure: env.isProduction,
+  sameSite: "lax",
+  path: "/"
 };
 
-export function createToken(user: {
+export const cookieOptions: CookieOptions = {
+  ...clearCookieOptions,
+  maxAge: env.sessionTtlSeconds * 1000
+};
+
+export interface TokenUser {
   id: string;
   role: string;
   customer_id: string | null;
   staff_id: string | null;
-}) {
+}
+
+export function createToken(user: TokenUser): string {
   const secret = process.env.JWT_SECRET;
   if (!secret || secret.length < 32) {
     throw new Error("JWT_SECRET must contain at least 32 characters.");
@@ -28,6 +38,6 @@ export function createToken(user: {
       staffId: user.staff_id
     },
     secret,
-    { subject: user.id, expiresIn: "15m" }
+    { subject: user.id, expiresIn: env.sessionTtlSeconds, algorithm: "HS256" }
   );
 }

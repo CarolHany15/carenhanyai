@@ -8,7 +8,7 @@ function Brand({ light = false }) {
   return <div className={`brand ${light ? 'brand-light' : ''}`}><span className="brand-mark">✳</span><span>DAHAB<span className="brand-thin"> DIVE CENTER</span></span></div>;
 }
 function Icon({ children }) { return <span className="icon" aria-hidden="true">{children}</span>; }
-function Alert({ message, type = 'error' }) { return message ? <div className={`alert ${type}`} role="status">{message}</div> : null; }
+function Alert({ message, type = 'error' }) { return message ? <div className={`alert ${type}`} role={type === 'error' ? 'alert' : 'status'}>{message}</div> : null; }
 
 export default function App() {
   const [user, setUser] = useState(null);
@@ -98,16 +98,16 @@ function Auth({ mode, setMode, onSuccess }) {
   const submit = async (e) => {
     e.preventDefault(); setError(''); setBusy(true);
     try {
-      const data = await api(`/api/auth/${isRegister ? 'register' : 'login'}`, { method: 'POST', body: JSON.stringify(form) });
+      const data = await api(`/api/auth/${isRegister ? 'register' : 'login'}`, { method: 'POST', body: JSON.stringify({ ...form, email: form.email.trim() }) });
       onSuccess(data.user);
     } catch (err) { setError(err.message); } finally { setBusy(false); }
   };
   return <section className="auth-page"><div className="auth-image"><div className="auth-image-content"><Brand light /><div className="auth-image-quote">BREATHE IN.<br /><em>DIVE DEEP.</em></div><p>Somewhere beneath the surface, a whole new world is waiting.</p></div></div><div className="auth-panel"><div className="auth-form-wrap"><div className="section-kicker">{isRegister ? 'START YOUR JOURNEY' : 'WELCOME BACK'}</div><h1>{isRegister ? 'Create your account.' : 'Good to see you.'}</h1><p className="muted">{isRegister ? 'Join us and get ready to explore the Red Sea.' : 'Sign in to manage your diving adventures.'}</p>
     <form onSubmit={submit} className="form-stack">
-      {isRegister && <label>Full name<input name="fullName" value={form.fullName} onChange={change} placeholder="Your full name" required minLength="2" /></label>}
-      <label>Email address<input type="email" name="email" value={form.email} onChange={change} placeholder="you@example.com" required /></label>
-      {isRegister && <label>Phone number <span className="optional">(optional)</span><input name="phone" value={form.phone} onChange={change} placeholder="+20 1XX XXX XXXX" /></label>}
-      <label>Password<input type="password" name="password" value={form.password} onChange={change} placeholder={isRegister ? 'At least 10 characters' : 'Your password'} required minLength={isRegister ? 10 : 1} /></label>
+      {isRegister && <label>Full name<input name="fullName" autoComplete="name" maxLength="150" value={form.fullName} onChange={change} placeholder="Your full name" required minLength="2" /></label>}
+      <label>Email address<input type="email" name="email" autoComplete="email" value={form.email} onChange={change} placeholder="you@example.com" required /></label>
+      {isRegister && <label>Phone number <span className="optional">(optional)</span><input name="phone" type="tel" autoComplete="tel" maxLength="30" value={form.phone} onChange={change} placeholder="+20 1XX XXX XXXX" /></label>}
+      <label>Password<input type="password" name="password" autoComplete={isRegister ? 'new-password' : 'current-password'} maxLength="128" value={form.password} onChange={change} placeholder={isRegister ? 'At least 10 characters' : 'Your password'} required minLength={isRegister ? 10 : 1} /></label>
       <Alert message={error} />
       <button className="btn btn-primary btn-full" disabled={busy}>{busy ? 'Please wait…' : isRegister ? 'Create account' : 'Sign in'} <span>↗</span></button>
     </form>

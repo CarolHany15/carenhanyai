@@ -29,7 +29,7 @@ export function authenticate(
   }
 
   try {
-    const decoded = jwt.verify(token, secret) as jwt.JwtPayload;
+    const decoded = jwt.verify(token, secret, { algorithms: ["HS256"] }) as jwt.JwtPayload;
 
     if (typeof decoded.sub !== "string" || typeof decoded.role !== "string") {
       return res.status(401).json({ message: "Invalid login token." });

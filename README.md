@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 # DAHAB DIVE CENTER — Full-Stack Project
 
 A full-stack diving-center booking starter for the AAST AI project.
@@ -63,7 +62,16 @@ DATABASE_URL=YOUR_SUPABASE_POSTGRES_CONNECTION_STRING
 JWT_SECRET=PUT_A_RANDOM_SECRET_HERE_AT_LEAST_32_CHARACTERS_LONG
 ```
 
-Get the PostgreSQL connection string from your Supabase project's **Connect** menu. Use the recommended connection/pooler option for your environment. Keep this file private. Never put `DATABASE_URL` or `JWT_SECRET` in the frontend.
+Get the PostgreSQL connection string from your Supabase project's **Connect** menu. Keep this file private. Never put `DATABASE_URL` or `JWT_SECRET` in the frontend.
+
+Database TLS:
+
+- A **local** PostgreSQL (`localhost`) is used without TLS automatically.
+- A **remote** database (Supabase) is TLS-verified by default. Supabase's CA is not in Node's trust store, so download it (Supabase: **Project Settings → Database → SSL Configuration**) and set `DATABASE_CA_CERT` to its contents (write newlines as `
+` in a one-line variable). Without it, login and registration fail with a certificate error that the server logs together with this hint.
+- `DATABASE_SSL=require` keeps TLS but skips certificate verification. Use it only if you accept that risk.
+
+See `server/.env.example` for every option.
 
 ## 4. Install and run the backend
 
@@ -102,7 +110,15 @@ Open the local URL Vite prints (normally `http://localhost:5173`).
 
 The root `vercel.json` deploys the Vite client and Express API as services in one Vercel project. The client is public at `/`; `/api/...` is routed to the server. They share the deployment's origin, so the browser uses relative `/api` URLs and no service binding is needed.
 
-Import the repository into Vercel with the repository root as the project root. Set `DATABASE_URL` and a `JWT_SECRET` of at least 32 characters in the Vercel project's environment variables for each deployment environment; do not expose them with a `VITE_` prefix. `vercel dev` can run both services locally; the regular Vite proxy flow above remains available for development too.
+Import the repository into Vercel with the repository root as the project root. Set these environment variables for each deployment environment (never with a `VITE_` prefix):
+
+| Variable | Notes |
+|---|---|
+| `DATABASE_URL` | Supabase **pooler** string (port 6543). The direct `db.<ref>.supabase.co` host is IPv6-only and fails from Vercel. |
+| `JWT_SECRET` | At least 32 random characters. |
+| `DATABASE_CA_CERT` | Supabase CA certificate (see above). |
+
+After deploying, open `/api/health/ready`. `{"ready":true}` means the API can reach the database and the schema is installed; a `503` means the variables or schema are wrong, and the function logs explain which. If the server is missing `DATABASE_URL` or `JWT_SECRET`, every `/api` call (except `/api/health`) answers `503` instead of crashing. `vercel dev` can run both services locally; the regular Vite proxy flow above remains available for development too.
 
 ## 6. Create a receptionist account (optional)
 
@@ -187,13 +203,39 @@ GitHub may ask you to sign in through your browser. Never put your GitHub passwo
 | GET | `/api/bookings` | Receptionist |
 | PATCH | `/api/bookings/:id/status` | Receptionist |
 
-## Important notes
+## Testing and CI
 
-- This is a student-project starter, not a production-audited system.
-- The booking API protects session capacity and prevents duplicate customer/session bookings.
-- The starter does not yet write to `booking_history`, enforce instructor availability, or include automated tests and pagination.
-- Before production, add a robust CSRF strategy and test cookie behavior in all target browsers. Cookies across unrelated Vercel and Render domains can be blocked by third-party-cookie restrictions. A same-site custom-domain setup is preferable.
-- Do not disable PostgreSQL SSL certificate verification to work around a certificate error. Configure the correct Supabase connection and CA certificate instead.
-=======
-# carenhanyai
->>>>>>> 4dab2565d54c95ff0d1bbf4832bc0656f29968c7
+```bash
+cd server
+npm run typecheck
+TEST_DATABASE_URL=postgresql://user:pass@localhost:5432/testdb npm test   # needs database/schema.sql applied
+npm run build
+```
+
+Without `TEST_DATABASE_URL` the database-backed tests are skipped. `.github/workflows/ci.yml` runs typecheck, tests (against a Postgres service), builds, and `npm audit` on every push and pull request.
+
+## Troubleshooting login / registration
+
+The message shown on the form comes from the API. If it says *"The service is temporarily unavailable"* or *"An unexpected server error occurred"*, check the server logs:
+
+| Log message | Fix |
+|---|---|
+| `database TLS certificate could not be verified` | Set `DATABASE_CA_CERT` (see above). |
+| `does not support TLS` | Local database: set `DATABASE_SSL=disable`. |
+| `ENOTFOUND` / `ENETUNREACH` on Vercel | Use the Supabase pooler connection string. |
+| `relation "public.users" does not exist` | Apply `database/schema.sql` (or `schema_update.sql` for an existing database). |
+| `Server configuration problems` | Set `DATABASE_URL` and a 32+ character `JWT_SECRET`. |
+| Form shows *"Request origin is not allowed."* | The browser's site differs from the host the API sees (custom proxy/domain). Add the site to `ALLOWED_ORIGINS`, e.g. `https://www.example.com`. |
+
+## Security notes
+
+- Passwords are hashed with Argon2id; sessions are HTTP-only, `SameSite=Lax`, `Secure` in production JWT cookies (default lifetime 2 hours, `SESSION_TTL_MINUTES`).
+- State-changing API requests are rejected when the browser `Origin` is not the site itself (or listed in `ALLOWED_ORIGINS`). Cookies are `SameSite=Lax`, so cross-site requests do not carry the session.
+- Login is rate limited per IP and per target email, and registration per IP (all attempts count). On serverless platforms the limiter is per instance; put a platform firewall/rate limit in front for strong protection.
+- Receptionist accounts can only be created by the owner via `npm run create:receptionist`.
+
+## Known limitations
+
+- The starter does not yet write to `booking_history`, enforce instructor availability, or paginate lists.
+- There is no password reset or email verification flow.
+- Browsers may block cookies across unrelated domains; keep the client and API on the same origin (as `vercel.json` does).

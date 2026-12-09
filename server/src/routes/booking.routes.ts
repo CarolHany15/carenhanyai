@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
-import { pool } from "../config/database.js";
+import { pool, safeRollback } from "../config/database.js";
+import { asyncHandler } from "../utils/async-handler.js";
 import {
   authenticate,
   allowRoles,
@@ -20,7 +21,7 @@ router.post(
   "/",
   authenticate,
   allowRoles("customer"),
-  async (req: AuthRequest, res) => {
+  asyncHandler(async (req: AuthRequest, res) => {
     const parsed = createBookingSchema.safeParse(req.body);
     if (!parsed.success) {
       return res.status(400).json({
@@ -50,13 +51,13 @@ router.post(
       );
 
       if (sessionResult.rows.length === 0) {
-        await client.query("ROLLBACK");
+        await safeRollback(client);
         return res.status(404).json({ message: "Diving session not found." });
       }
 
       const session = sessionResult.rows[0];
       if (session.status !== "scheduled" || new Date(session.start_time) <= new Date()) {
-        await client.query("ROLLBACK");
+        await safeRollback(client);
         return res.status(409).json({ message: "This diving session is not available." });
       }
 
@@ -66,7 +67,7 @@ router.post(
           [instructorId]
         );
         if (instructorResult.rows.length === 0) {
-          await client.query("ROLLBACK");
+          await safeRollback(client);
           return res.status(400).json({ message: "Selected instructor is not valid." });
         }
       }
@@ -78,7 +79,7 @@ router.post(
       );
 
       if (duplicateResult.rows.length > 0) {
-        await client.query("ROLLBACK");
+        await safeRollback(client);
         return res.status(409).json({ message: "You already have a booking for this session." });
       }
 
@@ -90,7 +91,7 @@ router.post(
       );
 
       if (countResult.rows[0].booked >= session.capacity) {
-        await client.query("ROLLBACK");
+        await safeRollback(client);
         return res.status(409).json({ message: "This diving session is fully booked." });
       }
 
@@ -109,16 +110,15 @@ router.post(
         booking: bookingResult.rows[0]
       });
     } catch (error: unknown) {
-      await client.query("ROLLBACK");
+      await safeRollback(client);
       if ((error as { code?: string }).code === "23505") {
         return res.status(409).json({ message: "You already have a booking for this session." });
       }
-      console.error("Create booking error:", error);
-      return res.status(500).json({ message: "Could not create booking. Please try again." });
+      throw error;
     } finally {
       client.release();
     }
-  }
+  })
 );
 
 // GET /api/bookings/my — only bookings belonging to the logged-in customer.
