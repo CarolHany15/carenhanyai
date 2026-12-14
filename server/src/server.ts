@@ -1,8 +1,9 @@
+import express from "express";
 import { createApp } from "./create-app.js";
 import { pool, databaseErrorHint } from "./config/database.js";
 import { env, getConfigProblems } from "./config/env.js";
 
-const app = createApp();
+const app: express.Express = createApp();
 
 async function startServer() {
   const problems = getConfigProblems();
