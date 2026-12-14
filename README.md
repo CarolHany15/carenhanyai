@@ -4,7 +4,7 @@ A full-stack diving-center booking starter for the AAST AI project.
 
 - **Frontend:** React + Vite
 - **Backend:** Node.js + Express + TypeScript
-- **Database:** PostgreSQL on Supabase
+- **Database:** PostgreSQL on Supabaseh
 - **Authentication:** Custom login with Argon2id password hashing and HTTP-only JWT cookies (not Supabase Auth)
 
 ## Project structure
